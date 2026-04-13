@@ -15,7 +15,7 @@
 #import "YBIBImageCache+Internal.h"
 #import "YBIBSentinel.h"
 #import "YBIBCopywriter.h"
-#import <AssetsLibrary/AssetsLibrary.h>
+#import <Photos/Photos.h>
 
 extern CGImageRef YYCGImageCreateDecodedCopy(CGImageRef imageRef, BOOL decodeForDisplay);
 
@@ -596,8 +596,14 @@ static dispatch_queue_t YBIBImageProcessingQueue(void) {
 
 - (void)yb_saveToPhotoAlbum {
     void(^saveData)(NSData *) = ^(NSData * _Nonnull data){
-        [[ALAssetsLibrary new] writeImageDataToSavedPhotosAlbum:data metadata:nil completionBlock:^(NSURL *assetURL, NSError *error) {
-            [self saveToPhotoAlbumCompleteWithError:error];
+        // 使用 Photos 框架替代已废弃的 AssetsLibrary
+        [[PHPhotoLibrary sharedPhotoLibrary] performChanges:^{
+            PHAssetCreationRequest *request = [PHAssetCreationRequest creationRequestForAsset];
+            [request addResourceWithType:PHAssetResourceTypePhoto data:data options:nil];
+        } completionHandler:^(BOOL success, NSError *error) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self saveToPhotoAlbumCompleteWithError:error];
+            });
         }];
     };
     void(^saveImage)(UIImage *) = ^(UIImage * _Nonnull image){
